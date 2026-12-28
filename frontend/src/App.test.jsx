@@ -101,18 +101,18 @@ function mockFetchImplementation(url, options) {
   return Promise.reject(new Error(`Unexpected URL: ${urlString}`))
 }
 
-afterEach(() => {
-  vi.restoreAllMocks()
-})
-
 describe('JanSahayak AI App', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('renders home page and all four service cards', () => {
     render(<App />)
     expect(screen.getByRole('heading', { name: /Government Services/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /OBC Caste Certificate/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /SC\/ST Caste Certificate/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Income Certificate/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Domicile Certificate/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /OBC Caste Certificate.*View Details/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /SC\/ST Caste Certificate.*View Details/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Income Certificate.*View Details/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Domicile Certificate.*View Details/i })).toBeInTheDocument()
   })
 
   it('opens each service card with matching guidance and closes with Escape', async () => {
@@ -121,10 +121,10 @@ describe('JanSahayak AI App', () => {
     render(<App />)
 
     const cards = [
-      { label: /OBC Caste Certificate/i, purpose: 'OBC guidance purpose text.' },
-      { label: /SC\/ST Caste Certificate/i, purpose: 'SC/ST guidance purpose text.' },
-      { label: /Income Certificate/i, purpose: 'Income guidance purpose text.' },
-      { label: /Domicile Certificate/i, purpose: 'Domicile guidance purpose text.' },
+      { label: /OBC Caste Certificate.*View Details/i, purpose: 'OBC guidance purpose text.' },
+      { label: /SC\/ST Caste Certificate.*View Details/i, purpose: 'SC/ST guidance purpose text.' },
+      { label: /Income Certificate.*View Details/i, purpose: 'Income guidance purpose text.' },
+      { label: /Domicile Certificate.*View Details/i, purpose: 'Domicile guidance purpose text.' },
     ]
 
     for (const card of cards) {
@@ -197,7 +197,7 @@ describe('JanSahayak AI App', () => {
       .mockImplementationOnce(mockFetchImplementation)
 
     render(<App />)
-    await user.click(screen.getByRole('button', { name: /Income Certificate/i }))
+    await user.click(screen.getByRole('button', { name: /Income Certificate.*View Details/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /Could not load service details/i

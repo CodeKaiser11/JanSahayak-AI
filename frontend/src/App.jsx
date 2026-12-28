@@ -563,6 +563,8 @@ function App() {
             }}
           >
             <input
+              id="chat-message-input"
+              name="message"
               type="text"
               value={message}
               maxLength={MAX_MESSAGE_LENGTH}
