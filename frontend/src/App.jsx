@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE_URL } from "./config";
+import DocumentChecklist from "./components/DocumentChecklist";
 import "./App.css";
 
 const SERVICES = [
@@ -59,6 +60,7 @@ const COPY = {
   en: {
     brandSubtitle: "Your Citizen Service Assistant",
     navServices: "Services",
+    navChecklist: "Checklist",
     navAssistant: "Assistant",
     navPortal: "Official Portal",
     statusOnline: "Prototype Ready",
@@ -115,12 +117,14 @@ const COPY = {
     modalSourceLabel: "Official Source",
     modalLoading: "Loading details...",
     modalCloseButton: "Close",
+    modalChecklistButton: "Open Document Checklist →",
     dismissErrorAria: "Dismiss error message",
     chatViewService: "View Details →",
   },
   hi: {
     brandSubtitle: "आपकी सरकारी सेवा सहायक",
     navServices: "सेवाएँ",
+    navChecklist: "चेकलिस्ट",
     navAssistant: "सहायक",
     navPortal: "आधिकारिक पोर्टल",
     statusOnline: "प्रोटोटाइप तैयार",
@@ -177,6 +181,7 @@ const COPY = {
     modalSourceLabel: "आधिकारिक स्रोत",
     modalLoading: "जानकारी लोड हो रही है...",
     modalCloseButton: "बंद करें",
+    modalChecklistButton: "दस्तावेज़ चेकलिस्ट खोलें →",
     dismissErrorAria: "त्रुटि संदेश बंद करें",
     chatViewService: "विवरण देखें →",
   },
@@ -208,6 +213,7 @@ function App() {
   const [serviceDetails, setServiceDetails] = useState(null);
   const [modalLoading, setModalLoading] = useState(false);
   const [modalError, setModalError] = useState("");
+  const [checklistServiceId, setChecklistServiceId] = useState("obc_certificate");
 
   const isHindi = language === "hi";
   const t = COPY[language];
@@ -383,6 +389,15 @@ function App() {
     }
   }
 
+  function openChecklistForService(serviceId) {
+    setChecklistServiceId(serviceId);
+    closeService();
+    const section = document.getElementById("checklist");
+    if (section && typeof section.scrollIntoView === "function") {
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
   function findServiceById(serviceId) {
     return SERVICES.find((service) => service.id === serviceId) || null;
   }
@@ -402,6 +417,7 @@ function App() {
 
         <nav className="header-nav" aria-label={isHindi ? "मुख्य नेविगेशन" : "Primary navigation"}>
           <a href="#services">{t.navServices}</a>
+          <a href="#checklist">{t.navChecklist}</a>
           <a href="#assistant">{t.navAssistant}</a>
           <a href="#portal">{t.navPortal}</a>
         </nav>
@@ -473,6 +489,15 @@ function App() {
             ))}
           </div>
         </section>
+
+        <DocumentChecklist
+          services={SERVICES}
+          selectedServiceId={checklistServiceId}
+          onSelectService={setChecklistServiceId}
+          language={language}
+          apiBaseUrl={API_BASE_URL}
+          isSafeHttpUrl={isSafeHttpUrl}
+        />
 
         <section className="chat-section" id="assistant">
           <div className="chat-heading">
@@ -735,13 +760,23 @@ function App() {
               </>
             )}
 
-            <button
-              type="button"
-              className="modal-secondary"
-              onClick={closeService}
-            >
-              {t.modalCloseButton}
-            </button>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="modal-checklist-action"
+                onClick={() => openChecklistForService(selectedService.id)}
+              >
+                {t.modalChecklistButton}
+              </button>
+
+              <button
+                type="button"
+                className="modal-secondary"
+                onClick={closeService}
+              >
+                {t.modalCloseButton}
+              </button>
+            </div>
           </section>
         </div>
       )}

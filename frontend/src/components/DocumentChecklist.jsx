@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "jansahayak_checklist_progress_v1";
 
@@ -107,78 +107,59 @@ function DocumentChecklist({
 
   const [checklist, setChecklist] = useState(null);
   const [checkedIds, setCheckedIds] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [loadedKey, setLoadedKey] = useState("");
+  const [errorState, setErrorState] = useState({ key: "", message: "" });
+  const [retryCount, setRetryCount] = useState(0);
 
-  const abortRef = useRef(null);
-  const requestIdRef = useRef(0);
+  const currentKey = `${selectedServiceId}:${language}:${retryCount}`;
+  const error = errorState.key === currentKey ? errorState.message : "";
+  const loading = !error && loadedKey !== currentKey;
 
-  const fetchChecklist = useCallback(
-    async (serviceId, targetLanguage) => {
-      if (abortRef.current) {
-        abortRef.current.abort();
-      }
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+    const requestKey = `${selectedServiceId}:${language}:${retryCount}`;
 
-      const controller = new AbortController();
-      abortRef.current = controller;
-      const requestId = requestIdRef.current + 1;
-      requestIdRef.current = requestId;
-
-      setLoading(true);
-      setError("");
-      setChecklist(null);
-
-      try {
-        const response = await fetch(
-          `${apiBaseUrl}/services/${encodeURIComponent(serviceId)}/checklist?language=${targetLanguage}`,
-          { signal: controller.signal }
-        );
-
+    fetch(
+      `${apiBaseUrl}/services/${encodeURIComponent(selectedServiceId)}/checklist?language=${language}`,
+      { signal: controller.signal }
+    )
+      .then((response) => {
         if (!response.ok) {
           throw new Error(`Server error: ${response.status}`);
         }
+        return response.json();
+      })
+      .then((data) => {
+        if (cancelled) return;
+        const validIds = Array.isArray(data.items)
+          ? data.items.map((item) => item.id)
+          : [];
+        const restored = loadCheckedIds(
+          selectedServiceId,
+          data.checklist_version,
+          validIds
+        );
+        setChecklist(data);
+        setCheckedIds(restored);
+        setErrorState({ key: "", message: "" });
+        setLoadedKey(requestKey);
+      })
+      .catch((err) => {
+        if (cancelled || (err && err.name === "AbortError")) return;
+        setChecklist(null);
+        setCheckedIds([]);
+        setErrorState({
+          key: requestKey,
+          message: CHECKLIST_COPY[language].loadError,
+        });
+      });
 
-        const data = await response.json();
-        if (requestIdRef.current === requestId) {
-          const validIds = Array.isArray(data.items)
-            ? data.items.map((item) => item.id)
-            : [];
-          const restored = loadCheckedIds(
-            serviceId,
-            data.checklist_version,
-            validIds
-          );
-          setChecklist(data);
-          setCheckedIds(restored);
-        }
-      } catch (err) {
-        if (err && err.name === "AbortError") {
-          return;
-        }
-        if (requestIdRef.current === requestId) {
-          setError(CHECKLIST_COPY[targetLanguage].loadError);
-          setCheckedIds([]);
-        }
-      } finally {
-        if (requestIdRef.current === requestId) {
-          setLoading(false);
-        }
-      }
-    },
-    [apiBaseUrl]
-  );
-
-  useEffect(() => {
-    fetchChecklist(selectedServiceId, language);
-  }, [selectedServiceId, language, fetchChecklist]);
-
-  useEffect(() => {
     return () => {
-      if (abortRef.current) {
-        abortRef.current.abort();
-      }
+      cancelled = true;
+      controller.abort();
     };
-  }, []);
+  }, [apiBaseUrl, selectedServiceId, language, retryCount]);
 
   function toggleItem(itemId) {
     if (!checklist) return;
@@ -195,6 +176,11 @@ function DocumentChecklist({
     if (!checklist) return;
     setCheckedIds([]);
     saveCheckedIds(checklist.service_id, checklist.checklist_version, []);
+  }
+
+  function retryLoad() {
+    setErrorState({ key: "", message: "" });
+    setRetryCount((count) => count + 1);
   }
 
   const items = Array.isArray(checklist?.items) ? checklist.items : [];
@@ -251,7 +237,7 @@ function DocumentChecklist({
           <button
             type="button"
             className="modal-retry"
-            onClick={() => fetchChecklist(selectedServiceId, language)}
+            onClick={retryLoad}
           >
             {t.retryButton}
           </button>
