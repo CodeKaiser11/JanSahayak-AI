@@ -77,11 +77,46 @@ def test_get_service_guidance(service_id, language):
 def test_invalid_service_id_returns_404():
     assert client.get("/services/unknown_service").status_code == 404
     assert client.get("/services/unknown_service/guidance").status_code == 404
+    assert client.get("/services/unknown_service/checklist").status_code == 404
 
 
 def test_invalid_guidance_language_returns_422():
     response = client.get("/services/obc_certificate/guidance?language=fr")
     assert response.status_code == 422
+
+
+def test_invalid_checklist_language_returns_422():
+    response = client.get("/services/obc_certificate/checklist?language=fr")
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("service_id", EXPECTED_SERVICE_IDS)
+@pytest.mark.parametrize("language", ["en", "hi"])
+def test_get_service_checklist(service_id, language):
+    response = client.get(f"/services/{service_id}/checklist?language={language}")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["service_id"] == service_id
+    assert data["language"] == language
+    assert data["checklist_version"]
+    assert data["verification_status"] == "Needs verification"
+    assert data["is_preliminary"] is True
+    assert data["official_portal"] == "https://mpedistrict.gov.in/"
+    assert data["source_url"] == "https://mpedistrict.gov.in/"
+    assert data["last_verified_at"]
+    assert data["notice"]
+    assert data["total_items"] == len(data["items"])
+    assert len(data["items"]) >= 4
+
+    seen_ids = set()
+    for item in data["items"]:
+        assert item["id"] not in seen_ids
+        seen_ids.add(item["id"])
+        assert item["title"]
+        assert item["description"]
+        assert item["category"]
+        assert item["requirement_type"] == "preliminary_guidance"
+        assert item["is_mandatory"] is False
 
 
 @pytest.mark.parametrize(

@@ -19,7 +19,8 @@ logging.basicConfig(
 
 OFFICIAL_PORTAL_URL = "https://mpedistrict.gov.in/"
 LAST_VERIFIED_DATE = "2026-12-28"
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.5.0"
+CHECKLIST_VERSION = "1"
 
 # Configure allowed CORS origins via environment variable for deployment safety.
 _default_origins = "http://localhost:5173,http://127.0.0.1:5173"
@@ -140,6 +141,31 @@ class RecommendationResponse(BaseModel):
 
 class ChatResponse(RecommendationResponse):
     pass
+
+
+class ChecklistItem(BaseModel):
+    id: str
+    title: str
+    description: str
+    category: str
+    requirement_type: Literal["preliminary_guidance"] = "preliminary_guidance"
+    is_mandatory: bool = False
+
+
+class DocumentChecklistResponse(BaseModel):
+    service_id: str
+    service_name: str
+    hindi_name: str
+    language: LanguageCode
+    checklist_version: str
+    verification_status: str
+    is_preliminary: bool
+    notice: str
+    official_portal: str
+    source_url: str
+    last_verified_at: str
+    total_items: int
+    items: list[ChecklistItem]
 
 
 # ---------------------------------------------------------------------------
@@ -360,6 +386,179 @@ SERVICES: dict[str, dict] = {
         "verification_status": _COMMON_VERIFICATION_STATUS,
         "status": "prototype",
     },
+}
+
+
+# ---------------------------------------------------------------------------
+# Preliminary document checklists (NOT verified mandatory requirements)
+# ---------------------------------------------------------------------------
+_CHECKLIST_NOTICE_EN = (
+    "Preliminary preparation checklist only — these items are NOT confirmed "
+    "mandatory requirements and do NOT confirm eligibility. Verify the current "
+    "official document list, fees, and procedure on the MP e-District portal "
+    "or at an authorized Lok Seva Kendra before applying."
+)
+_CHECKLIST_NOTICE_HI = (
+    "यह केवल प्रारंभिक तैयारी सूची है — ये बिंदु आधिकारिक रूप से अनिवार्य दस्तावेज़ "
+    "नहीं माने गए हैं और न ही पात्रता की पुष्टि करते हैं। आवेदन से पहले आधिकारिक "
+    "MP e-District पोर्टल या अधिकृत लोक सेवा केंद्र पर वर्तमान सूची, शुल्क और प्रक्रिया "
+    "अवश्य सत्यापित करें।"
+)
+
+
+def _common_prep_items(service_prefix: str) -> list[dict]:
+    return [
+        {
+            "id": f"{service_prefix}_application_form",
+            "category_en": "Application",
+            "category_hi": "आवेदन",
+            "title_en": "Confirm current application form & self-declaration format",
+            "title_hi": "वर्तमान आवेदन फ़ॉर्म और स्व-घोषणा प्रारूप की पुष्टि करें",
+            "description_en": (
+                "Check the official MP e-District portal for the latest form or "
+                "self-declaration template before preparing paperwork."
+            ),
+            "description_hi": (
+                "दस्तावेज़ तैयार करने से पहले आधिकारिक MP e-District पोर्टल पर "
+                "नवीनतम फ़ॉर्म या स्व-घोषणा प्रारूप जाँचें।"
+            ),
+        },
+        {
+            "id": f"{service_prefix}_identity_proof_check",
+            "category_en": "Identity",
+            "category_hi": "पहचान",
+            "title_en": "Check accepted identity proof options",
+            "title_hi": "स्वीकार्य पहचान प्रमाण के विकल्प जाँचें",
+            "description_en": (
+                "Confirm on the official portal which identity proof is currently "
+                "accepted for your case. Do not share ID numbers in this app."
+            ),
+            "description_hi": (
+                "आधिकारिक पोर्टल पर पुष्टि करें कि आपके मामले में कौन-सा पहचान प्रमाण "
+                "मान्य है। इस ऐप में कोई आईडी नंबर साझा न करें।"
+            ),
+        },
+        {
+            "id": f"{service_prefix}_address_proof_check",
+            "category_en": "Address",
+            "category_hi": "पता",
+            "title_en": "Check accepted address / residence proof options",
+            "title_hi": "स्वीकार्य पता / निवास प्रमाण के विकल्प जाँचें",
+            "description_en": (
+                "Confirm whether current address proof is requested and which "
+                "supporting records are accepted."
+            ),
+            "description_hi": (
+                "पुष्टि करें कि वर्तमान पता प्रमाण आवश्यक है या नहीं और कौन-से "
+                "सहायक दस्तावेज़ स्वीकार किए जाते हैं।"
+            ),
+        },
+        {
+            "id": f"{service_prefix}_portal_channel_check",
+            "category_en": "Portal Check",
+            "category_hi": "पोर्टल जाँच",
+            "title_en": "Confirm fee, submission channel, and timeline",
+            "title_hi": "शुल्क, आवेदन माध्यम और समय-सीमा की पुष्टि करें",
+            "description_en": (
+                "Check official fees (if any), whether online self-application or "
+                "Lok Seva Kendra visit applies, and current processing time."
+            ),
+            "description_hi": (
+                "आधिकारिक शुल्क (यदि लागू हो), ऑनलाइन आवेदन या लोक सेवा केंद्र जाने "
+                "की आवश्यकता और वर्तमान समय-सीमा जाँचें।"
+            ),
+        },
+    ]
+
+
+DOCUMENT_CHECKLISTS: dict[str, list[dict]] = {
+    "sc_st_certificate": [
+        *_common_prep_items("sc_st"),
+        {
+            "id": "sc_st_family_record_check",
+            "category_en": "Verification",
+            "category_hi": "सत्यापन",
+            "title_en": "Check if prior family/ancestral category records are requested",
+            "title_hi": "जाँचें कि पूर्व पारिवारिक / पैतृक श्रेणी अभिलेख आवश्यक हैं या नहीं",
+            "description_en": (
+                "Confirm on the official portal whether any earlier certificate or "
+                "family/school record referencing category applies to your case."
+            ),
+            "description_hi": (
+                "आधिकारिक पोर्टल पर पुष्टि करें कि आपके मामले में श्रेणी से संबंधित "
+                "किसी पूर्व प्रमाण पत्र या पारिवारिक/विद्यालय अभिलेख की आवश्यकता है या नहीं।"
+            ),
+        },
+    ],
+    "obc_certificate": [
+        *_common_prep_items("obc"),
+        {
+            "id": "obc_layer_rule_check",
+            "category_en": "Verification",
+            "category_hi": "सत्यापन",
+            "title_en": "Check category and creamy / non-creamy layer rules",
+            "title_hi": "श्रेणी और क्रीमी / नॉन-क्रीमी लेयर नियम जाँचें",
+            "description_en": (
+                "Confirm on the official portal whether creamy-layer or "
+                "non-creamy-layer declarations apply to your situation."
+            ),
+            "description_hi": (
+                "आधिकारिक पोर्टल पर पुष्टि करें कि आपकी स्थिति में क्रीमी लेयर या "
+                "नॉन-क्रीमी लेयर घोषणा लागू होती है या नहीं।"
+            ),
+        },
+        {
+            "id": "obc_supporting_income_caste_check",
+            "category_en": "Verification",
+            "category_hi": "सत्यापन",
+            "title_en": "Check if supporting family category or income records are requested",
+            "title_hi": "जाँचें कि सहायक पारिवारिक श्रेणी या आय अभिलेख माँगे गए हैं या नहीं",
+            "description_en": (
+                "Verify which supporting records (if any) must be attached before "
+                "submitting an application."
+            ),
+            "description_hi": (
+                "आवेदन जमा करने से पहले सत्यापित करें कि कौन-से सहायक अभिलेख "
+                "(यदि कोई हों) संलग्न करने हैं।"
+            ),
+        },
+    ],
+    "income_certificate": [
+        *_common_prep_items("income"),
+        {
+            "id": "income_declaration_check",
+            "category_en": "Verification",
+            "category_hi": "सत्यापन",
+            "title_en": "Check accepted annual income proof or self-declaration",
+            "title_hi": "स्वीकार्य वार्षिक आय प्रमाण या स्व-घोषणा जाँचें",
+            "description_en": (
+                "Confirm on the official portal which income documentation or "
+                "self-declaration applies to your household/occupation."
+            ),
+            "description_hi": (
+                "आधिकारिक पोर्टल पर पुष्टि करें कि आपके परिवार/व्यवसाय के लिए कौन-सा "
+                "आय दस्तावेज़ या स्व-घोषणा लागू होती है।"
+            ),
+        },
+    ],
+    "domicile_certificate": [
+        *_common_prep_items("domicile"),
+        {
+            "id": "domicile_residency_record_check",
+            "category_en": "Verification",
+            "category_hi": "सत्यापन",
+            "title_en": "Check applicable residency criteria and supporting records",
+            "title_hi": "लागू निवास मानदंड और सहायक अभिलेख जाँचें",
+            "description_en": (
+                "Confirm on the official portal what residency rules and supporting "
+                "local residence records apply to your case."
+            ),
+            "description_hi": (
+                "आधिकारिक पोर्टल पर पुष्टि करें कि आपके मामले में कौन-से निवास नियम "
+                "और स्थानीय निवास से जुड़े सहायक अभिलेख लागू होते हैं।"
+            ),
+        },
+    ],
 }
 
 
@@ -624,6 +823,49 @@ def get_service_guidance(
         last_verified_at=service["last_verified_at"],
         verification_status=service["verification_status"],
         information_status=_COMMON_INFO_EN,
+    )
+
+
+@app.get("/services/{service_id}/checklist", response_model=DocumentChecklistResponse)
+def get_service_checklist(
+    service_id: str,
+    language: LanguageCode = Query(default="en"),
+):
+    service = SERVICES.get(service_id)
+    raw_items = DOCUMENT_CHECKLISTS.get(service_id)
+    if service is None or raw_items is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document checklist not found.",
+        )
+
+    is_hindi = language == "hi"
+    items = [
+        ChecklistItem(
+            id=item["id"],
+            title=item["title_hi"] if is_hindi else item["title_en"],
+            description=item["description_hi"] if is_hindi else item["description_en"],
+            category=item["category_hi"] if is_hindi else item["category_en"],
+            requirement_type="preliminary_guidance",
+            is_mandatory=False,
+        )
+        for item in raw_items
+    ]
+
+    return DocumentChecklistResponse(
+        service_id=service["service_id"],
+        service_name=service["hindi_name"] if is_hindi else service["name"],
+        hindi_name=service["hindi_name"],
+        language=language,
+        checklist_version=CHECKLIST_VERSION,
+        verification_status=service["verification_status"],
+        is_preliminary=True,
+        notice=_CHECKLIST_NOTICE_HI if is_hindi else _CHECKLIST_NOTICE_EN,
+        official_portal=service["official_portal"],
+        source_url=service["source_url"],
+        last_verified_at=service["last_verified_at"],
+        total_items=len(items),
+        items=items,
     )
 
 
