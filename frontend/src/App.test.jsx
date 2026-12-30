@@ -1,74 +1,82 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import App from './App'
+import { AppRoutes } from './App'
 
-const MOCK_GUIDANCE = {
-  obc_certificate: {
+const MOCK_SERVICES = [
+  {
+    id: 'obc_certificate',
     service_id: 'obc_certificate',
-    service_name: 'OBC Caste Certificate',
+    name: 'OBC Caste Certificate',
     hindi_name: 'OBC जाति प्रमाण पत्र',
-    language: 'en',
-    purpose: 'OBC guidance purpose text.',
-    eligibility: 'OBC eligibility text.',
-    required_documents: 'OBC documents text.',
-    application_process: 'OBC process text.',
-    next_step: 'OBC next step.',
+    description: 'OBC certificate general guidance.',
+    hindi_description: 'OBC जाति प्रमाण पत्र की सामान्य जानकारी।',
+    category: 'Caste Certificates',
     official_portal: 'https://mpedistrict.gov.in/',
-    source_url: 'https://mpedistrict.gov.in/',
-    last_verified_at: '2026-12-28',
     verification_status: 'Needs verification',
-    information_status: 'General guidance only.',
+    last_verified_at: '2026-12-28',
   },
-  sc_st_certificate: {
+  {
+    id: 'sc_st_certificate',
     service_id: 'sc_st_certificate',
-    service_name: 'SC/ST Caste Certificate',
+    name: 'SC/ST Caste Certificate',
     hindi_name: 'SC/ST जाति प्रमाण पत्र',
-    language: 'en',
-    purpose: 'SC/ST guidance purpose text.',
-    eligibility: 'SC/ST eligibility text.',
-    required_documents: 'SC/ST documents text.',
-    application_process: 'SC/ST process text.',
-    next_step: 'SC/ST next step.',
+    description: 'SC/ST certificate general guidance.',
+    hindi_description: 'SC/ST जाति प्रमाण पत्र की सामान्य जानकारी।',
+    category: 'Caste Certificates',
     official_portal: 'https://mpedistrict.gov.in/',
-    source_url: 'https://mpedistrict.gov.in/',
-    last_verified_at: '2026-12-28',
     verification_status: 'Needs verification',
-    information_status: 'General guidance only.',
+    last_verified_at: '2026-12-28',
   },
-  income_certificate: {
+  {
+    id: 'income_certificate',
     service_id: 'income_certificate',
-    service_name: 'Income Certificate',
+    name: 'Income Certificate',
     hindi_name: 'आय प्रमाण पत्र',
-    language: 'en',
-    purpose: 'Income guidance purpose text.',
-    eligibility: 'Income eligibility text.',
-    required_documents: 'Income documents text.',
-    application_process: 'Income process text.',
-    next_step: 'Income next step.',
+    description: 'Income certificate general guidance.',
+    hindi_description: 'आय प्रमाण पत्र की सामान्य जानकारी।',
+    category: 'Certificates',
     official_portal: 'https://mpedistrict.gov.in/',
-    source_url: 'https://mpedistrict.gov.in/',
-    last_verified_at: '2026-12-28',
     verification_status: 'Needs verification',
-    information_status: 'General guidance only.',
+    last_verified_at: '2026-12-28',
   },
-  domicile_certificate: {
+  {
+    id: 'domicile_certificate',
     service_id: 'domicile_certificate',
-    service_name: 'Domicile Certificate',
+    name: 'Domicile Certificate',
     hindi_name: 'निवास प्रमाण पत्र',
-    language: 'en',
-    purpose: 'Domicile guidance purpose text.',
-    eligibility: 'Domicile eligibility text.',
-    required_documents: 'Domicile documents text.',
-    application_process: 'Domicile process text.',
-    next_step: 'Domicile next step.',
+    description: 'Domicile certificate general guidance.',
+    hindi_description: 'निवास प्रमाण पत्र की सामान्य जानकारी।',
+    category: 'Certificates',
     official_portal: 'https://mpedistrict.gov.in/',
-    source_url: 'https://mpedistrict.gov.in/',
-    last_verified_at: '2026-12-28',
     verification_status: 'Needs verification',
-    information_status: 'General guidance only.',
+    last_verified_at: '2026-12-28',
   },
-}
+]
+
+const MOCK_GUIDANCE = Object.fromEntries(
+  MOCK_SERVICES.map((svc) => [
+    svc.id,
+    {
+      service_id: svc.id,
+      service_name: svc.name,
+      hindi_name: svc.hindi_name,
+      language: 'en',
+      purpose: `${svc.name} purpose text.`,
+      eligibility: `${svc.name} eligibility text.`,
+      required_documents: `${svc.name} documents text.`,
+      application_process: `${svc.name} process text.`,
+      fees_and_timeline: 'Fees must be verified on official portal.',
+      next_step: `${svc.name} next step.`,
+      official_portal: 'https://mpedistrict.gov.in/',
+      source_url: 'https://mpedistrict.gov.in/',
+      last_verified_at: '2026-12-28',
+      verification_status: 'Needs verification',
+      information_status: 'General guidance only.',
+    },
+  ])
+)
 
 const MOCK_CHECKLISTS = {
   obc_certificate: [
@@ -83,27 +91,7 @@ const MOCK_CHECKLISTS = {
     {
       id: 'obc_layer',
       title: 'OBC layer rule check',
-      description: 'Confirm non-creamy layer rules on portal.',
-      category: 'Verification',
-      requirement_type: 'preliminary_guidance',
-      is_mandatory: false,
-    },
-  ],
-  sc_st_certificate: [
-    {
-      id: 'sc_st_record',
-      title: 'SC/ST record check',
-      description: 'Confirm supporting records on portal.',
-      category: 'Verification',
-      requirement_type: 'preliminary_guidance',
-      is_mandatory: false,
-    },
-  ],
-  income_certificate: [
-    {
-      id: 'income_decl',
-      title: 'Income declaration check',
-      description: 'Confirm income proof rules on portal.',
+      description: 'Confirm non-creamy layer rules.',
       category: 'Verification',
       requirement_type: 'preliminary_guidance',
       is_mandatory: false,
@@ -121,54 +109,87 @@ const MOCK_CHECKLISTS = {
   ],
 }
 
-function buildChecklistPayload(id, language = 'en') {
-  const items = MOCK_CHECKLISTS[id]
-  if (!items) return null
-  return {
-    service_id: id,
-    service_name: MOCK_GUIDANCE[id].service_name,
-    hindi_name: MOCK_GUIDANCE[id].hindi_name,
-    language,
-    checklist_version: '1',
-    verification_status: 'Needs verification',
-    is_preliminary: true,
-    notice:
-      language === 'hi'
-        ? 'यह केवल प्रारंभिक तैयारी सूची है।'
-        : 'Preliminary preparation checklist only — verify on the official portal.',
-    official_portal: 'https://mpedistrict.gov.in/',
-    source_url: 'https://mpedistrict.gov.in/',
-    last_verified_at: '2026-12-28',
-    total_items: items.length,
-    items,
-  }
-}
-
-function mockFetchImplementation(url, options) {
+function mockFetch(url, options) {
   const urlString = String(url)
-  if (urlString.includes('/checklist')) {
-    const match = urlString.match(/\/services\/([^/]+)\/checklist/)
-    const id = match?.[1]
-    const langMatch = urlString.match(/language=(en|hi)/)
-    const payload = buildChecklistPayload(id, langMatch?.[1] || 'en')
-    if (!payload) {
-      return Promise.resolve({ ok: false, status: 404 })
-    }
+  if (urlString.endsWith('/services')) {
     return Promise.resolve({
       ok: true,
-      json: () => Promise.resolve(payload),
+      json: () =>
+        Promise.resolve({ total_services: MOCK_SERVICES.length, services: MOCK_SERVICES }),
     })
   }
   if (urlString.includes('/guidance')) {
-    const match = urlString.match(/\/services\/([^/]+)\/guidance/)
-    const id = match?.[1]
+    const id = urlString.match(/\/services\/([^/]+)\/guidance/)?.[1]
     const payload = MOCK_GUIDANCE[id]
-    if (!payload) {
-      return Promise.resolve({ ok: false, status: 404 })
-    }
+    if (!payload) return Promise.resolve({ ok: false, status: 404 })
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) })
+  }
+  if (urlString.includes('/checklist')) {
+    const id = urlString.match(/\/services\/([^/]+)\/checklist/)?.[1]
+    const lang = urlString.match(/language=(en|hi)/)?.[1] || 'en'
+    const items = MOCK_CHECKLISTS[id]
+    if (!items) return Promise.resolve({ ok: false, status: 404 })
     return Promise.resolve({
       ok: true,
-      json: () => Promise.resolve(payload),
+      json: () =>
+        Promise.resolve({
+          service_id: id,
+          service_name: MOCK_GUIDANCE[id].service_name,
+          hindi_name: MOCK_GUIDANCE[id].hindi_name,
+          language: lang,
+          checklist_version: '1',
+          verification_status: 'Needs verification',
+          is_preliminary: true,
+          notice:
+            lang === 'hi'
+              ? 'यह केवल प्रारंभिक तैयारी सूची है।'
+              : 'Preliminary preparation checklist only.',
+          official_portal: 'https://mpedistrict.gov.in/',
+          source_url: 'https://mpedistrict.gov.in/',
+          last_verified_at: '2026-12-28',
+          total_items: items.length,
+          items,
+        }),
+    })
+  }
+  if (urlString.includes('/schemes')) {
+    const lang = urlString.match(/language=(en|hi)/)?.[1] || 'en'
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          status: 'needs_verified_data',
+          purpose_filter: 'education',
+          language: lang,
+          notice:
+            lang === 'hi'
+              ? 'सत्यापित सरकारी योजना अभिलेख अभी लोड नहीं किए गए हैं।'
+              : 'Verified government scheme records have not been loaded yet.',
+          official_portal: 'https://mpedistrict.gov.in/',
+          total_schemes: 0,
+          schemes: [],
+        }),
+    })
+  }
+  if (urlString.endsWith('/recommend-service') && options?.method === 'POST') {
+    return Promise.resolve({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          answer: 'Income Certificate may be relevant to your request.',
+          recommended_service: 'Income Certificate',
+          service_id: 'income_certificate',
+          official_portal: 'https://mpedistrict.gov.in/',
+          language: 'en',
+          intent: 'service_info',
+          response_mode: 'rule_based_fallback',
+        }),
+    })
+  }
+  if (urlString.includes('/chat/session/') && options?.method === 'DELETE') {
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ session_id: 'cleared', cleared: true }),
     })
   }
   if (urlString.endsWith('/chat') && options?.method === 'POST') {
@@ -178,243 +199,223 @@ function mockFetchImplementation(url, options) {
       json: () =>
         Promise.resolve({
           answer: `Mocked reply for: ${body.message}`,
-          recommended_service: 'Income Certificate',
-          service_id: 'income_certificate',
+          recommended_service: 'Domicile Certificate',
+          service_id: 'domicile_certificate',
           language: body.language || 'en',
-          response_mode: 'rule_based',
+          response_mode: 'rule_based_fallback',
+          intent: 'document_requirements',
+          used_context: true,
+          session_id: body.session_id || 'sess-1',
+          ai_status: 'not_configured',
+          ai_notice: 'Running in rule-based fallback mode.',
+          sources: [
+            {
+              id: 'service_domicile_guidance',
+              title: 'Domicile Certificate — Preliminary Guidance',
+              url: 'https://mpedistrict.gov.in/',
+              retrieved_at: '2026-12-28',
+              verification_status: 'Needs verification',
+              score: 0.5,
+            },
+          ],
+          suggested_follow_ups: ['How do I apply?'],
         }),
     })
   }
   return Promise.reject(new Error(`Unexpected URL: ${urlString}`))
 }
 
-describe('JanSahayak AI App', () => {
+function renderAt(route = '/') {
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <AppRoutes />
+    </MemoryRouter>
+  )
+}
+
+describe('JanSahayak AI Multi-Page App', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     window.localStorage.clear()
   })
 
-  it('renders home page and all four service cards', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetchImplementation)
-    render(<App />)
-    expect(screen.getByRole('heading', { name: /Government Services/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /OBC Caste Certificate.*View Details/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /SC\/ST Caste Certificate.*View Details/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Income Certificate.*View Details/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Domicile Certificate.*View Details/i })).toBeInTheDocument()
+  it('renders Home page hero CTAs, WebGL fallback orb, and loads services from backend', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    renderAt('/')
+    expect(
+      screen.getByRole('heading', { name: /Your Gateway to Smarter Government Services\./i })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Explore Services' })).toHaveAttribute(
+      'href',
+      '/services'
+    )
+    expect(screen.getByRole('link', { name: 'Talk to AI Assistant' })).toHaveAttribute(
+      'href',
+      '/chat'
+    )
+    expect(screen.getByTestId('orb-fallback')).toBeInTheDocument()
+    expect(await screen.findByText('OBC Caste Certificate')).toBeInTheDocument()
+    expect(screen.getByText('SC/ST Caste Certificate')).toBeInTheDocument()
+    expect(screen.getByText('Income Certificate')).toBeInTheDocument()
+    expect(screen.getByText('Domicile Certificate')).toBeInTheDocument()
+  })
+
+  it('respects prefers-reduced-motion on the AI orb fallback', async () => {
+    const originalMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+
+    renderAt('/')
+    expect(screen.getByTestId('orb-fallback')).toHaveClass('reduced-motion')
+    expect(await screen.findByText('OBC Caste Certificate')).toBeInTheDocument()
+    window.matchMedia = originalMatchMedia
+  })
+
+  it('toggles responsive mobile menu button accessibility state', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    renderAt('/')
+
+    const toggle = screen.getByRole('button', { name: /Toggle navigation menu/i })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await screen.findByText('OBC Caste Certificate')
+  })
+
+  it('filters services on /services and shows empty state when no match', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    renderAt('/services')
+    expect(await screen.findByText('Domicile Certificate')).toBeInTheDocument()
+
+    await user.type(screen.getByRole('searchbox'), 'domicile')
+    expect(screen.getByText('Domicile Certificate')).toBeInTheDocument()
+    expect(screen.queryByText('Income Certificate')).not.toBeInTheDocument()
+
+    await user.clear(screen.getByRole('searchbox'))
+    await user.type(screen.getByRole('searchbox'), 'xyznonexistent')
+    expect(screen.getByText(/No matching services found/i)).toBeInTheDocument()
+  })
+
+  it('renders Service Details page and handles invalid service ID (404)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    const { unmount } = renderAt('/services/income_certificate')
+    expect(await screen.findByText('Income Certificate purpose text.')).toBeInTheDocument()
+    expect(screen.getByText('Fees must be verified on official portal.')).toBeInTheDocument()
+    unmount()
+
+    renderAt('/services/invalid_service')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/service ID was not found/i)
+  })
+
+  it('tracks Document Checklist progress, resets, and switches services', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    renderAt('/checklist/obc_certificate')
+
     expect(await screen.findByText('OBC form format check')).toBeInTheDocument()
+    const first = screen.getByRole('checkbox', { name: /OBC form format check/i })
+    await user.click(first)
+    expect(screen.getByText('1 of 2 completed (50%)')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
+
+    await user.click(screen.getByRole('button', { name: /Reset Checklist/i }))
+    expect(screen.getByText('0 of 2 completed (0%)')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Domicile Certificate/i }))
+    expect(await screen.findByText('Domicile residency check')).toBeInTheDocument()
   })
 
-  it('opens each service card with matching guidance and closes with Escape', async () => {
+  it('renders AI Chat page with separate recommendation buttons, sources, copy, and New Chat', async () => {
     const user = userEvent.setup()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetchImplementation)
-    render(<App />)
-
-    const cards = [
-      { label: /OBC Caste Certificate.*View Details/i, purpose: 'OBC guidance purpose text.' },
-      { label: /SC\/ST Caste Certificate.*View Details/i, purpose: 'SC/ST guidance purpose text.' },
-      { label: /Income Certificate.*View Details/i, purpose: 'Income guidance purpose text.' },
-      { label: /Domicile Certificate.*View Details/i, purpose: 'Domicile guidance purpose text.' },
-    ]
-
-    for (const card of cards) {
-      const button = screen.getByRole('button', { name: card.label })
-      await user.click(button)
-      expect(await screen.findByText(card.purpose)).toBeInTheDocument()
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-      await user.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-      expect(button).toHaveFocus()
-    }
-  })
-
-  it('validates empty chat input without calling the backend', async () => {
-    const user = userEvent.setup()
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetchImplementation)
-    render(<App />)
-    await screen.findByText('OBC form format check')
-    fetchSpy.mockClear()
-
-    await user.click(screen.getByRole('button', { name: /Send/i }))
-    const assistantSection = document.getElementById('assistant')
-    expect(within(assistantSection).getByRole('alert')).toHaveTextContent(
-      /Please type a question/i
-    )
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('sends a chat message and displays the backend answer with service shortcut', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetchImplementation)
-    render(<App />)
-
-    await user.type(screen.getByLabelText(/Type your question/i), 'income certificate')
-    await user.click(screen.getByRole('button', { name: /Send/i }))
-
-    expect(
-      await screen.findByText(/Mocked reply for: income certificate/i)
-    ).toBeInTheDocument()
-    expect(screen.getByText(/Recommended service: Income Certificate/i)).toBeInTheDocument()
-  })
-
-  it('shows a friendly error when backend chat fails', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(globalThis, 'fetch').mockImplementation((url, options) => {
-      if (String(url).endsWith('/chat')) {
-        return Promise.reject(new Error('Network down'))
-      }
-      return mockFetchImplementation(url, options)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
     })
-    render(<App />)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    renderAt('/chat')
 
-    await user.type(screen.getByLabelText(/Type your question/i), 'domicile')
+    await user.type(screen.getByLabelText(/Type your question/i), 'domicile documents')
     await user.click(screen.getByRole('button', { name: /Send/i }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /Could not connect to the backend/i
+    expect(await screen.findByText(/Mocked reply for: domicile documents/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /View Details for Domicile Certificate/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Checklist for Domicile Certificate/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Domicile Certificate — Preliminary Guidance/i })).toHaveAttribute(
+      'href',
+      'https://mpedistrict.gov.in/'
+    )
+
+    const copyBtns = screen.getAllByRole('button', { name: 'Copy' })
+    await user.click(copyBtns[copyBtns.length - 1])
+    expect(writeText).toHaveBeenCalledWith('Mocked reply for: domicile documents')
+
+    await user.click(screen.getByRole('button', { name: 'New Chat' }))
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/chat/session/'),
+      expect.objectContaining({ method: 'DELETE' })
     )
   })
 
-  it('toggles between English and Hindi across key labels including checklist', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetchImplementation)
-    render(<App />)
+  it('renders Schemes page honest limited-data state', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    renderAt('/schemes')
+    expect(
+      await screen.findByText(/Verified government scheme records have not been loaded yet/i)
+    ).toBeInTheDocument()
+  })
 
+  it('submits requirement on Recommend page and displays links', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    renderAt('/recommend')
+
+    await user.type(
+      screen.getByLabelText(/What service or certificate do you need/i),
+      'income certificate'
+    )
+    await user.click(screen.getByRole('button', { name: /Get Recommendation/i }))
+    expect(await screen.findByText('Income Certificate')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /View Service Details/i })).toHaveAttribute(
+      'href',
+      '/services/income_certificate'
+    )
+  })
+
+  it('renders Help, About, and 404 NotFound pages and supports language toggle', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+
+    const { unmount } = renderAt('/help')
+    expect(screen.getByRole('heading', { name: /How to Use JanSahayak AI/i })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Switch language to Hindi/i }))
-    expect(screen.getByRole('heading', { name: /सरकारी सेवाएँ अब/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /आय प्रमाण पत्र.*जानकारी देखें/i })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /दस्तावेज़ चेकलिस्ट जनरेटर/i })).toBeInTheDocument()
-    expect(await screen.findByText('यह केवल प्रारंभिक तैयारी सूची है।')).toBeInTheDocument()
-    expect(document.documentElement.lang).toBe('hi')
+    expect(screen.getByRole('heading', { name: /प्लेटफ़ॉर्म उपयोग मार्गदर्शन/i })).toBeInTheDocument()
+    unmount()
 
-    await user.click(screen.getByRole('button', { name: /भाषा अंग्रेज़ी में बदलें/i }))
-    expect(screen.getByRole('heading', { name: /Government Services/i })).toBeInTheDocument()
-    expect(document.documentElement.lang).toBe('en')
+    const { unmount: unmountAbout } = renderAt('/about')
+    expect(screen.getByRole('heading', { name: /Problem Statement/i })).toBeInTheDocument()
+    unmountAbout()
+
+    renderAt('/some-unknown-route')
+    expect(screen.getByRole('heading', { name: /Page Not Found/i })).toBeInTheDocument()
   })
 
-  it('shows modal error and allows retry when guidance request fails', async () => {
+  it('navigates between pages via navbar links', async () => {
     const user = userEvent.setup()
-    let guidanceAttempts = 0
-    vi.spyOn(globalThis, 'fetch').mockImplementation((url, options) => {
-      if (String(url).includes('/guidance')) {
-        guidanceAttempts += 1
-        if (guidanceAttempts === 1) {
-          return Promise.reject(new Error('Offline'))
-        }
-      }
-      return mockFetchImplementation(url, options)
-    })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetch)
+    renderAt('/')
+    const nav = screen.getByRole('navigation', { name: /Primary navigation/i })
+    await user.click(within(nav).getByRole('link', { name: 'Services' }))
+    expect(await screen.findByRole('heading', { name: /Explore Madhya Pradesh Citizen Services/i })).toBeInTheDocument()
 
-    render(<App />)
-    await user.click(screen.getByRole('button', { name: /Income Certificate.*View Details/i }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /Could not load service details/i
-    )
-
-    await user.click(screen.getByRole('button', { name: /Try Again/i }))
-    expect(await screen.findByText('Income guidance purpose text.')).toBeInTheDocument()
-    expect(guidanceAttempts).toBe(2)
-  })
-
-  it('tracks checklist progress, switches services, persists safely, and resets', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetchImplementation)
-    render(<App />)
-
-    const checklistSection = document.getElementById('checklist')
-    expect(await within(checklistSection).findByText('OBC form format check')).toBeInTheDocument()
-    expect(within(checklistSection).getByText('0 of 2 completed (0%)')).toBeInTheDocument()
-    expect(
-      within(checklistSection).getByRole('link', { name: /Verify on Official Portal/i })
-    ).toHaveAttribute('href', 'https://mpedistrict.gov.in/')
-
-    const firstCheckbox = within(checklistSection).getByRole('checkbox', {
-      name: /OBC form format check/i,
-    })
-    const secondCheckbox = within(checklistSection).getByRole('checkbox', {
-      name: /OBC layer rule check/i,
-    })
-
-    await user.click(firstCheckbox)
-    expect(within(checklistSection).getByText('1 of 2 completed (50%)')).toBeInTheDocument()
-    expect(within(checklistSection).getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '50'
-    )
-
-    await user.click(secondCheckbox)
-    expect(within(checklistSection).getByText('2 of 2 completed (100%)')).toBeInTheDocument()
-    expect(
-      within(checklistSection).getByText(/All preparation checks marked complete/i)
-    ).toBeInTheDocument()
-
-    // Reset checklist
-    await user.click(within(checklistSection).getByRole('button', { name: /Reset Checklist/i }))
-    expect(within(checklistSection).getByText('0 of 2 completed (0%)')).toBeInTheDocument()
-    expect(firstCheckbox).not.toBeChecked()
-
-    // Switch to Domicile tab
-    await user.click(
-      within(checklistSection).getByRole('button', { name: /Domicile Certificate/i })
-    )
-    expect(await within(checklistSection).findByText('Domicile residency check')).toBeInTheDocument()
-  })
-
-  it('ignores stale localStorage checklist entries safely', async () => {
-    window.localStorage.setItem(
-      'jansahayak_checklist_progress_v1',
-      JSON.stringify({
-        obc_certificate: {
-          version: 'old-version',
-          checkedIds: ['obc_form', 'removed_item'],
-        },
-      })
-    )
-    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetchImplementation)
-    render(<App />)
-
-    const checklistSection = document.getElementById('checklist')
-    expect(await within(checklistSection).findByText('OBC form format check')).toBeInTheDocument()
-    expect(within(checklistSection).getByText('0 of 2 completed (0%)')).toBeInTheDocument()
-  })
-
-  it('shows checklist error state and allows retry', async () => {
-    const user = userEvent.setup()
-    let checklistAttempts = 0
-    vi.spyOn(globalThis, 'fetch').mockImplementation((url, options) => {
-      if (String(url).includes('/checklist')) {
-        checklistAttempts += 1
-        if (checklistAttempts === 1) {
-          return Promise.reject(new Error('Checklist offline'))
-        }
-      }
-      return mockFetchImplementation(url, options)
-    })
-
-    render(<App />)
-    const checklistSection = document.getElementById('checklist')
-    expect(await within(checklistSection).findByRole('alert')).toHaveTextContent(
-      /Could not load the document checklist/i
-    )
-
-    await user.click(within(checklistSection).getByRole('button', { name: /Try Again/i }))
-    expect(await within(checklistSection).findByText('OBC form format check')).toBeInTheDocument()
-    expect(checklistAttempts).toBe(2)
-  })
-
-  it('opens the matching service checklist from inside the guidance modal', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(mockFetchImplementation)
-    render(<App />)
-
-    await user.click(screen.getByRole('button', { name: /SC\/ST Caste Certificate.*View Details/i }))
-    expect(await screen.findByText('SC/ST guidance purpose text.')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /Open Document Checklist/i }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-
-    const checklistSection = document.getElementById('checklist')
-    expect(await within(checklistSection).findByText('SC/ST record check')).toBeInTheDocument()
+    await user.click(within(nav).getByRole('link', { name: 'About' }))
+    expect(screen.getByRole('heading', { name: /Making Citizen Service Guidance/i })).toBeInTheDocument()
   })
 })

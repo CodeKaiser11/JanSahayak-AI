@@ -1,232 +1,175 @@
 # JanSahayak AI
 
-**AI-Powered Citizen Service Assistant Prototype for Madhya Pradesh, India**
+**Smart Citizen Service Assistant for Madhya Pradesh, India**
 
-JanSahayak AI helps citizens in Madhya Pradesh understand supported government certificate services, check general guidance in **English** or **Hindi**, and navigate to the official Madhya Pradesh e-District portal to verify current requirements before applying.
+JanSahayak AI helps Madhya Pradesh citizens understand four core certificate services in **English**, **Hindi**, and **Hinglish**, with structured intent detection, context-aware follow-ups, local source retrieval (RAG), a preliminary document checklist generator, an extensible scheme discovery module, optional browser voice controls, and a replaceable backend LLM provider interface.
 
-> **Important Disclaimer:** JanSahayak AI is an educational/demonstration prototype and is **not** an official government website. It currently uses **rule-based keyword and pattern matching** (not a live generative LLM). Always confirm official eligibility, required documents, fees, and timelines on the official MP e-District portal before submitting an application.
-
----
-
-## Table of Contents
-
-1. [Problem Statement](#problem-statement)
-2. [Project Objectives](#project-objectives)
-3. [Main Features](#main-features)
-4. [Technology Stack](#technology-stack)
-5. [Folder Structure](#folder-structure)
-6. [Prerequisites](#prerequisites)
-7. [Backend Setup](#backend-setup)
-8. [Frontend Setup](#frontend-setup)
-9. [Environment Configuration](#environment-configuration)
-10. [API Endpoints](#api-endpoints)
-11. [Testing Instructions](#testing-instructions)
-12. [Official Government Sources](#official-government-sources)
-13. [Security & Privacy](#security--privacy)
-14. [Known Limitations](#known-limitations)
-15. [Troubleshooting](#troubleshooting)
-16. [Deployment Guide](#deployment-guide)
-17. [Future Improvements](#future-improvements)
+> **Important Disclaimer:** JanSahayak AI is an educational/demonstration prototype and is **not** an official government website. By default (`AI_PROVIDER=none`), the chatbot runs in **clearly labeled rule-based + source-retrieval fallback mode**. Always confirm official eligibility, required documents, fees, and timelines on the official MP e-District portal (`https://mpedistrict.gov.in/`) before applying.
 
 ---
 
-## Problem Statement
-
-Citizens often struggle to find clear, bilingual (Hindi and English) starting points for common state certificate services and end up relying on scattered unofficial blogs or intermediaries.
-
-## Project Objectives
-
-- Provide a simple, mobile-friendly bilingual interface for four common Madhya Pradesh certificate services.
-- Route citizen queries safely using rule-based matching in English, Hindi, and Hinglish.
-- Link citizens to official government portals rather than fabricating fees, timelines, or document rules.
-- Keep user privacy protected by warning users not to share Aadhaar numbers, OTPs, or passwords.
-
-## Main Features
-
-- **Four supported citizen services:**
-  - `sc_st_certificate` — SC/ST Caste Certificate / SC/ST जाति प्रमाण पत्र
-  - `obc_certificate` — OBC Caste Certificate / OBC जाति प्रमाण पत्र
-  - `income_certificate` — Income Certificate / आय प्रमाण पत्र
-  - `domicile_certificate` — Domicile Certificate / निवास प्रमाण पत्र
-- **Service guidance modal:** displays purpose, eligibility guidance, required documents guidance, application process guidance, next step, official portal link, verification status (`Needs verification`), and last-checked date.
-- **Accessible modal behavior:** closes with `Escape`, restores focus to the triggering card button, prevents stale responses with `AbortController`, and allows retry on network errors.
-- **Bilingual UI & API (`en` / `hi`):** language toggle updates navigation, hero, cards, chat, modal labels, errors, disclaimers, `document.documentElement.lang`, and backend responses.
-- **Rule-based citizen chatbot:** handles English, Hindi, Hinglish, common misspellings (`domocile`, `incom`), empty/whitespace input, generic caste queries (asks OBC vs SC/ST clarification), unsupported queries, and sensitive-data warnings.
-- **Quick prompt buttons & direct modal shortcut** from recommended chat results.
-
-## Technology Stack
-
-- **Backend:** Python 3.13, FastAPI, Pydantic v2, Uvicorn, python-dotenv
-- **Frontend:** React 19, Vite 8, JavaScript, CSS
-- **Testing:** pytest + FastAPI TestClient (httpx), Vitest + React Testing Library + jsdom, ESLint
-
-## Folder Structure
+## Architecture
 
 ```text
 JanSahayak AI/
 ├── backend/
-│   ├── main.py                  # FastAPI app, routes, validation, rule-based matcher
-│   ├── requirements.txt         # Runtime Python dependencies
-│   ├── requirements-dev.txt     # Runtime + test dependencies
-│   ├── .env.example             # Sample backend environment variables
-│   ├── tests/
-│   │   └── test_main.py         # Automated backend tests (pytest)
-│   └── venv/                    # Local Python virtual environment (not committed)
-├── frontend/
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js           # Vite + Vitest configuration
-│   ├── eslint.config.js
-│   ├── .env.example             # Sample frontend environment variables
-│   └── src/
-│       ├── config.js            # Reads VITE_API_BASE_URL
-│       ├── main.jsx
-│       ├── index.css
-│       ├── App.jsx
-│       ├── App.css
-│       ├── setupTests.js
-│       └── App.test.jsx         # Automated frontend tests (Vitest + RTL)
-├── .gitignore
-└── README.md
+│   ├── main.py                  # Thin FastAPI entrypoint, routes, CORS, rate limiter
+│   ├── app/
+│   │   ├── config.py            # Env-driven settings (AI provider, timeouts, sessions, RAG, CORS)
+│   │   ├── schemas.py           # Pydantic request/response contracts
+│   │   ├── services_data.py     # 4 certificate services, preliminary checklists, scheme catalog
+│   │   ├── intent.py            # Multilingual (en/hi/Hinglish) intent & service detection + privacy guard
+│   │   ├── sessions.py          # Thread-safe in-memory session context (TTL, limits, isolation)
+│   │   ├── retriever.py         # Local TF-IDF cosine-similarity retriever over curated passages
+│   │   ├── llm_provider.py      # Replaceable async OpenAI-compatible LLM adapter
+│   │   └── chat_orchestrator.py # Coordinates safety -> intent -> context -> RAG -> LLM/fallback
+│   ├── data/
+│   │   └── knowledge_sources.json # Curated source passages with URL, date, verification status
+│   ├── requirements.txt         # Runtime dependencies (includes httpx)
+│   ├── requirements-dev.txt     # Runtime + pytest
+│   ├── .env.example             # Sample backend configuration (no secrets)
+│   └── tests/
+│       ├── test_main.py         # API contract & checklist tests
+│       └── test_ai_upgrade.py   # Intent, context, RAG, LLM error/fallback, schemes, rate-limit tests
+└── frontend/
+    └── src/
+        ├── config.js            # Reads VITE_API_BASE_URL
+        ├── App.jsx              # Layout, service cards, modal, language toggle
+        ├── App.css              # Responsive green-and-white styles
+        ├── App.test.jsx         # Vitest + React Testing Library tests
+        └── components/
+            ├── DocumentChecklist.jsx # Preliminary checklist, progress, reset, localStorage IDs only
+            ├── ChatSection.jsx       # Follow-up chat, sources, Copy, New Chat/Clear, Retry, Voice
+            └── SchemeDiscovery.jsx   # Extensible scheme lookup (honest limited-data state)
 ```
+
+---
+
+## Key Features
+
+- **Configurable AI Provider (`backend/app/llm_provider.py`):** Async OpenAI-compatible Chat Completions adapter via `httpx.AsyncClient` (supports OpenAI-compatible endpoints or free local **Ollama**). Strict timeouts, auth/rate-limit/timeout/malformed-response handling, and automatic fallback.
+- **Multilingual Intent Detection (`backend/app/intent.py`):** Handles English, Hindi, and Hinglish across `service_info`, `document_requirements`, `application_process`, `eligibility`, `scheme_info`, `application_status`, `official_portal`, `ambiguous`, `unsupported`, `privacy_warning`, and `empty_input`.
+- **Context-Aware Follow-Ups (`backend/app/sessions.py`):** Per-session context with TTL expiration, max history turns, session isolation, and explicit reset (`DELETE /chat/session/{session_id}`). Sensitive inputs are never stored.
+- **Local Source Retrieval / RAG (`backend/app/retriever.py`):** TF-IDF cosine-similarity index over `backend/data/knowledge_sources.json` (no external vector DB required yet). Passes retrieved passages into the LLM prompt and returns source links with retrieval date and verification status.
+- **Smart Document Checklist Generator:** Preliminary preparation checklists for all 4 certificates with accessible checkboxes, progress bar, reset, safe versioned `localStorage` persistence (checkbox IDs only), and official portal links.
+- **Government Scheme Discovery:** Extensible `/schemes` endpoint and UI showing an honest `needs_verified_data` limited-information notice rather than fabricating deadlines or eligibility rules.
+- **Voice Interaction (Browser Web Speech API):** Explicit microphone input (populates input box for review/editing before sending) and Listen/Stop playback for assistant replies when supported by the browser.
+- **Improved Chat UI:** New Chat, Clear, Copy Answer, Retry on error, fallback mode notice, source references, recommended service shortcuts (`View Details →` & `Checklist →`), and dynamic follow-up chips.
+
+---
 
 ## Prerequisites
 
 - **Python 3.11+** (tested with Python 3.13.7 in `backend/venv`)
 - **Node.js 20+** and `npm`
 
-## Backend Setup
+---
 
-Open **Terminal 1** in the project root (`JanSahayak AI/`):
+## Running the Project (Windows PowerShell)
 
+**Terminal 1 — Backend:**
 ```powershell
-cd backend
-.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+cd "C:\Users\Anjali Ghoshi\OneDrive\Desktop\JanSahayak AI\backend"
 .\venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
+- Health check: http://127.0.0.1:8000/health
+- Swagger docs: http://127.0.0.1:8000/docs
 
-- Health check: `http://127.0.0.1:8000/health`
-- Interactive Swagger docs: `http://127.0.0.1:8000/docs`
-
-> If creating a fresh virtual environment from scratch:
-> `python -m venv venv` then `.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt`.
-
-## Frontend Setup
-
-Open **Terminal 2** in the project root (`JanSahayak AI/`):
-
+**Terminal 2 — Frontend:**
 ```powershell
-cd frontend
-npm install
+cd "C:\Users\Anjali Ghoshi\OneDrive\Desktop\JanSahayak AI\frontend"
 npm run dev
 ```
+- App URL: http://localhost:5173/
 
-Open the local URL printed by Vite (normally `http://localhost:5173/`).
+---
 
 ## Environment Configuration
 
-### Backend (`backend/.env`)
-
-Copy `backend/.env.example` to `backend/.env` if you need custom settings:
+### Backend (`backend/.env` — copy from `backend/.env.example`)
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated CORS origins |
+| `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend CORS origins |
 | `LOG_LEVEL` | `INFO` | Logging level |
+| `AI_PROVIDER` | `none` | `none` \| `openai_compatible` \| `ollama` |
+| `AI_API_KEY` | *(empty)* | Server-side API key (never put in frontend `.env`) |
+| `AI_BASE_URL` | *(empty; `http://127.0.0.1:11434/v1` for Ollama)* | Base URL of OpenAI-compatible API |
+| `AI_MODEL` | *(empty)* | Model identifier |
+| `AI_TIMEOUT_SECONDS` | `15` | Request timeout for LLM calls |
+| `SESSION_TTL_SECONDS` | `1800` | Session expiration (30 min) |
+| `MAX_SESSIONS` | `500` | Max concurrent in-memory sessions |
+| `MAX_HISTORY_TURNS` | `6` | Max stored turn pairs per session |
+| `CHAT_RATE_LIMIT_PER_MINUTE` | `60` | Per-IP rate limit on `POST /chat` |
+| `RAG_TOP_K` | `3` | Max retrieved passages per query |
+| `RAG_MIN_SCORE` | `0.08` | Minimum similarity threshold |
 
-### Frontend (`frontend/.env`)
-
-Copy `frontend/.env.example` to `frontend/.env` if your backend runs on a different URL:
+### Frontend (`frontend/.env` — copy from `frontend/.env.example`)
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | `http://127.0.0.1:8000` | Base URL for FastAPI backend |
+| `VITE_API_BASE_URL` | `http://127.0.0.1:8000` | Backend base URL (**never** put secrets here) |
 
-> **Security note:** Every `VITE_` variable is bundled into browser JavaScript. Never place secret API keys or passwords in `frontend/.env`.
+### Enabling a Local Free LLM (Ollama Example)
+
+```env
+AI_PROVIDER=ollama
+AI_BASE_URL=http://127.0.0.1:11434/v1
+AI_MODEL=llama3.2
+```
+
+*(Any paid cloud provider requires your own API key and billing approval; the app stays fully usable with `AI_PROVIDER=none`.)*
+
+---
 
 ## API Endpoints
 
-| Method | Path | Description |
+| Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/` | Project name, version, and running status |
-| `GET` | `/health` | Health check (`{"status": "healthy", "version": "0.4.0"}`) |
-| `GET` | `/services` | List all 4 supported services with bilingual metadata |
-| `GET` | `/services/{service_id}` | Fetch one service by ID (`404` if missing) |
-| `GET` | `/services/{service_id}/guidance?language=en\|hi` | Fetch bilingual guidance and verification metadata (`404` if missing, `422` for invalid language) |
-| `POST` | `/recommend-service` | Recommend a service from `{ "message": "...", "language": "en"\|"hi" }` |
-| `POST` | `/chat` | Chatbot endpoint returning `{ answer, recommended_service, service_id, official_portal, language, response_mode }` |
+| `GET` | `/` | Project name, version (`0.6.0`), status |
+| `GET` | `/health` | Health + `ai_configured`, `ai_provider`, `rag_documents` |
+| `GET` | `/services` | All 4 supported services (bilingual metadata) |
+| `GET` | `/services/{service_id}` | Single service details (`404` if unknown) |
+| `GET` | `/services/{service_id}/guidance?language=en\|hi` | Structured guidance incl. `fees_and_timeline` |
+| `GET` | `/services/{service_id}/checklist?language=en\|hi` | Preliminary document checklist |
+| `GET` | `/knowledge/sources?language=en\|hi` | Curated RAG source metadata |
+| `GET` | `/schemes?purpose=&language=en\|hi` | Extensible scheme discovery (`needs_verified_data`) |
+| `POST` | `/recommend-service` | Service recommendation + intent + sources |
+| `POST` | `/chat` | Full orchestrated chat with optional `session_id` |
+| `DELETE` | `/chat/session/{session_id}` | Clear server-side session context |
 
-Example PowerShell call:
+---
 
-```powershell
-$body = @{ message = "मुझे आय प्रमाण पत्र चाहिए"; language = "hi" } | ConvertTo-Json
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/chat" -Method Post -ContentType "application/json; charset=utf-8" -Body $body
-```
-
-## Testing Instructions
-
-From the project root:
+## Testing Commands
 
 ```powershell
-# Backend syntax & automated tests
-.\backend\venv\Scripts\python.exe -m py_compile .\backend\main.py .\backend\tests\test_main.py
+# Backend syntax & tests
+cd "C:\Users\Anjali Ghoshi\OneDrive\Desktop\JanSahayak AI"
 .\backend\venv\Scripts\python.exe -m pytest .\backend\tests -v
 
-# Frontend lint, unit tests, and production build
-npm --prefix .\frontend run lint
-npm --prefix .\frontend run test
-npm --prefix .\frontend run build
+# Frontend lint, tests, and production build
+cd "C:\Users\Anjali Ghoshi\OneDrive\Desktop\JanSahayak AI\frontend"
+npm run lint
+npm run test
+npm run build
 ```
 
-## Official Government Sources
+---
 
-- **MP e-District (Lok Seva Guarantee Portal):** https://mpedistrict.gov.in/
-- **MPOnline Portal:** https://mponline.gov.in/
+## Security & Privacy Notes
 
-> **Verification status:** Portal URLs were identified from official `.gov.in` / `.nic.in` references on `2026-12-28`, but direct automated HTTP probes from this environment timed out. Exact current fees, document checklists, eligibility clauses, and processing timelines are therefore intentionally marked **`Needs verification`** rather than hardcoded from third-party blogs.
+- Never commit `.env` files, API keys, or tokens.
+- Frontend `VITE_` variables are public in the browser bundle — server secrets stay strictly in `backend/.env`.
+- `POST /chat` validates payload length (`max_length=1000`), enforces per-IP rate limiting, warns users not to share Aadhaar/OTPs/passwords, and does **not** persist sensitive inputs into session history.
+- External links are restricted to `http:`/`https:` and use `rel="noopener noreferrer"`.
+- In-memory sessions are isolated by `session_id` and expire automatically.
 
-## Security & Privacy
-
-- No hardcoded API keys or `.env` files are stored in the project.
-- `ALLOWED_ORIGINS` restricts CORS origins; `allow_credentials` is `False`, methods are restricted to `GET`, `POST`, `OPTIONS`, and headers to `Content-Type`.
-- `ServiceRequest.message` is length-limited to `1000` characters.
-- Global exception handler logs errors server-side and returns a generic `500` JSON response without stack traces.
-- The frontend validates external URLs (`http:` / `https:`) before rendering links and uses `rel="noopener noreferrer"` with `target="_blank"`.
-- No chat messages or personal data are persisted in a database.
-- Both UI and backend explicitly warn users **not** to enter Aadhaar numbers, OTPs, or passwords.
+---
 
 ## Known Limitations
 
-- Uses **rule-based keyword/regex matching**, not a generative LLM.
-- Covers only **four** Madhya Pradesh certificates.
-- Does not track application status, submit forms, authenticate citizens, or connect to live government APIs.
-- Service-specific eligibility, fee, timeline, and document lists are general pointers marked `Needs verification`.
-
-## Troubleshooting
-
-- **Backend not reachable in UI:** Make sure Terminal 1 is running `uvicorn main:app --host 127.0.0.1 --port 8000` and `http://127.0.0.1:8000/health` returns `healthy`.
-- **CORS error in browser console:** Ensure your frontend origin (e.g., `http://localhost:5173`) is listed in `ALLOWED_ORIGINS` inside `backend/.env`.
-- **Vite picks a different port (e.g., `5174`):** Stop the duplicate dev server or add `http://localhost:5174` to `ALLOWED_ORIGINS` in `backend/.env` and restart the backend.
-- **Wrong backend URL after deployment:** Set `VITE_API_BASE_URL` in your frontend host's environment settings and rebuild.
-
-## Deployment Guide
-
-1. **Backend (e.g., Render / Railway / Cloud Run):**
-   - Root directory: `backend`
-   - Build command: `pip install -r requirements.txt`
-   - Start command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-   - Environment variables: `ALLOWED_ORIGINS=https://your-frontend-domain.example`
-   - Health check path: `/health`
-2. **Frontend (e.g., Vercel / Netlify / Cloudflare Pages):**
-   - Root directory: `frontend`
-   - Build command: `npm run build`
-   - Output directory: `dist`
-   - Environment variable: `VITE_API_BASE_URL=https://your-backend-domain.example`
-3. Verify HTTPS, CORS headers, `/health`, all 4 service modals, and chatbot requests after deploying.
-
-## Future Improvements
-
-- Optional LLM integration behind a backend-only provider interface (with strict timeouts, server-side API key, grounding against verified official docs, and rule-based fallback).
-- Official district/department-verified document checklists with deep links and automated link-health checks.
-- Additional Madhya Pradesh services (e.g., Birth/Death certificates, Samagra guidance).
-- PlayWright end-to-end tests in CI and optional Git repository initialization inside `JanSahayak AI/`.
+- Default mode uses rule-based + local TF-IDF retrieval fallback (`AI_PROVIDER=none`) until you configure an LLM provider.
+- Official MP e-District service-specific mandatory document lists, fees, eligibility rules, and government scheme datasets remain `Needs verification` (automated HTTP checks timed out on `2026-12-28`).
+- Retrieval uses a lightweight local TF-IDF cosine-similarity index (not neural embeddings or FAISS/Chroma).
+- Voice input/output relies on browser Web Speech API support (varies by browser and OS voice packs).
+- Session context and rate limits are in-memory (single-worker deployment); use Redis/DB for multi-instance production hosting.

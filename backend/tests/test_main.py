@@ -146,7 +146,7 @@ def test_recommend_and_chat_matching(query, expected_id):
         assert data["service_id"] == expected_id
         assert data["recommended_service"]
         assert data["answer"]
-        assert data["response_mode"] == "rule_based"
+        assert data["response_mode"] == "rule_based_fallback"
 
 
 def test_hindi_language_response():
@@ -216,7 +216,7 @@ def test_malformed_request_rejected():
 
 
 def test_unexpected_exception_hides_traceback():
-    with patch.object(main, "_build_recommendation", side_effect=RuntimeError("secret db password")):
+    with patch.object(main.chat_orchestrator, "chat", side_effect=RuntimeError("secret db password")):
         response = client.post("/chat", json={"message": "income"})
         assert response.status_code == 500
         body = response.json()
